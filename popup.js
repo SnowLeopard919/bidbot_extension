@@ -27,11 +27,19 @@ bind("pair", async () => {
   if (!(await chrome.permissions.request({ origins: [server + "/*"] })))
     throw Error("Permission required");
   const config = { server, token: el("token").value.trim() };
-  await post("ping", {}, config);
+  const { profile } = await post("ping", {}, config);
+  if (
+    connection?.token !== config.token ||
+    connection?.server !== config.server
+  ) {
+    await chrome.storage.local.remove("experience");
+    el("experience").value = "";
+    el("out").value = "";
+  }
   connection = config;
   await chrome.storage.local.set({ connection });
   el("settings").open = false;
-  show("Connected");
+  show(profile ? "Connected · " + profile : "Connected");
 });
 bind("generate", async () => {
   const experience = el("experience").value;
@@ -72,7 +80,9 @@ async function init() {
   if (connection) {
     el("server").value = connection.server;
     post("ping")
-      .then(() => show("Connected"))
+      .then(({ profile }) =>
+        show(profile ? "Connected · " + profile : "Connected"),
+      )
       .catch((e) => show(e.message));
   }
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
