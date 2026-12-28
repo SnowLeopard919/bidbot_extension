@@ -1,0 +1,56 @@
+<!doctype html><meta charset="utf-8" /><style>
+  body {
+    width: 340px;
+    font: 14px Arial;
+    color: #182237;
+    padding: 10px;
+  }
+  input,
+  textarea,
+  button {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    margin: 6px 0;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 7px;
+  }
+  button {
+    background: #455ff3;
+    color: white;
+    cursor: pointer;
+  }
+  textarea {
+    height: 68px;
+  }
+  #out {
+    height: 135px;
+  }
+</style>
+<h2>Bidbot</h2>
+<details id="settings">
+  <summary>Connection</summary>
+  <input id="server" placeholder="Dashboard URL" /><input
+    id="token"
+    type="password"
+    placeholder="Extension key"
+  /><button id="pair">Connect</button>
+</details>
+<p id="status"></p>
+<input id="platform" placeholder="Platform" /><input
+  id="company"
+  placeholder="Company"
+/><input id="role" placeholder="Job title" /><textarea
+  id="description"
+  placeholder="Select job description before opening or paste here"
+></textarea
+><textarea
+  id="experience"
+  placeholder="Your experience, one achievement per line (saved locally when generating)"
+></textarea
+><button id="generate">Generate resume</button
+><textarea id="out" placeholder="Review and edit resume"></textarea
+><button id="download">Save resume .txt</button
+><button id="log">I applied — log application</button>
+<script src="popup.js"></script>
