@@ -1,6 +1,32 @@
 const el = (id) => document.getElementById(id);
 const show = (s) => (el("status").textContent = s);
-let url, connection;
+let url, connection, tabKey;
+const selected = () => {
+  const id = el("profile").value;
+  if (!id) throw Error("Select a profile");
+  return id;
+};
+async function selectProfile() {
+  const id = el("profile").value;
+  el("out").value = "";
+  el("experience").value = "";
+  await chrome.storage.session.set({ [tabKey]: id });
+  if (id) {
+    const k = "experience:" + id;
+    const cache = await chrome.storage.local.get(k);
+    if (el("profile").value === id) el("experience").value = cache[k] || "";
+  }
+}
+el("profile").onchange = selectProfile;
+async function populate({ profiles }) {
+  const menu = el("profile");
+  menu.replaceChildren(new Option("Choose profile", ""));
+  for (const p of profiles)
+    menu.add(new Option(p.label + " · " + p.name, p.id));
+  menu.value = (await chrome.storage.session.get(tabKey))[tabKey] || "";
+  await selectProfile();
+  show(profiles.length ? "Connected" : "No active profiles assigned");
+}
 async function post(action, body = {}, config = connection) {
   if (!config?.token) throw Error("Connect first");
   const res = await fetch(config.server + "/api/" + action, {
@@ -27,7 +53,7 @@ bind("pair", async () => {
   if (!(await chrome.permissions.request({ origins: [server + "/*"] })))
     throw Error("Permission required");
   const config = { server, token: el("token").value.trim() };
-  const { profile } = await post("ping", {}, config);
+  const result = await post("ping", {}, config);
   if (
     connection?.token !== config.token ||
     connection?.server !== config.server
@@ -39,19 +65,24 @@ bind("pair", async () => {
   connection = config;
   await chrome.storage.local.set({ connection });
   el("settings").open = false;
-  show(profile ? "Connected · " + profile : "Connected");
+  await populate(result);
 });
 bind("generate", async () => {
   const experience = el("experience").value;
-  await chrome.storage.local.set({ experience });
-  el("out").value = (
+  const profile_id = selected();
+  await chrome.storage.local.set({ ["experience:" + profile_id]: experience });
+  const resume = (
     await post("resume", {
+      profile_id,
       role: el("role").value,
       description: el("description").value,
       experience,
     })
   ).resume;
-  show("Review before submitting");
+  if (selected() === profile_id) {
+    el("out").value = resume;
+    show("Review before submitting");
+  }
 });
 bind("download", async () => {
   if (!el("out").value) throw Error("Generate a resume first");
@@ -64,28 +95,31 @@ bind("download", async () => {
 });
 bind("log", async () => {
   if (!url) throw Error("Open an HTTPS job page");
-  await post("bid", {
+  const result = await post("bid", {
+    profile_id: selected(),
+    job_key: el("jobKey").value.trim(),
     url,
     company: el("company").value,
     role: el("role").value,
     platform: el("platform").value,
   });
-  show("Application recorded");
+  show(
+    result.duplicate
+      ? "Already recorded for this profile"
+      : "Application recorded",
+  );
 });
 async function init() {
-  const saved = await chrome.storage.local.get(["connection", "experience"]);
-  connection = saved.connection;
-  el("experience").value = saved.experience || "";
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  tabKey = "tab:" + tab.id;
+  connection = (await chrome.storage.local.get("connection")).connection;
   el("settings").open = !connection;
   if (connection) {
     el("server").value = connection.server;
     post("ping")
-      .then(({ profile }) =>
-        show(profile ? "Connected · " + profile : "Connected"),
-      )
+      .then(populate)
       .catch((e) => show(e.message));
   }
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const page = new URL(tab.url);
   if (page.protocol !== "https:") return;
   for (const name of [...page.searchParams.keys()])
