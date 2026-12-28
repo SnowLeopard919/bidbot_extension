@@ -68,20 +68,28 @@ bind("pair", async () => {
   await populate(result);
 });
 bind("generate", async () => {
+  if (!url || !el("company").value.trim() || !el("platform").value.trim())
+    throw Error(
+      "Open a job page and enter company and platform to save a resume.",
+    );
   const experience = el("experience").value;
   const profile_id = selected();
   await chrome.storage.local.set({ ["experience:" + profile_id]: experience });
-  const resume = (
-    await post("resume", {
-      profile_id,
-      role: el("role").value,
-      description: el("description").value,
-      experience,
-    })
-  ).resume;
+  const { resume, saved } = await post("resume", {
+    url,
+    company: el("company").value,
+    platform: el("platform").value,
+    job_key: el("jobKey").value.trim(),
+    profile_id,
+    role: el("role").value,
+    description: el("description").value,
+    experience,
+  });
   if (selected() === profile_id) {
     el("out").value = resume;
-    show("Review before submitting");
+    show(
+      saved ? "JSON saved privately. Edits below stay local." : "Preview only",
+    );
   }
 });
 bind("download", async () => {
