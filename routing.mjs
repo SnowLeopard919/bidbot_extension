@@ -3,7 +3,12 @@ export const origins = [
   "https://bidbotbackend-production.up.railway.app",
   "https://bidbot-backend.vercel.app",
 ];
-const reads = new Set(["ping", "applications/check", "questions/answer"]);
+const reads = new Set([
+  "profile",
+  "ping",
+  "applications/check",
+  "questions/answer",
+]);
 export function order(weights, random = Math.random) {
   const pool = origins.filter(
     (o) => Number.isInteger(weights[o]) && weights[o] > 0 && weights[o] <= 100,

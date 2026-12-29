@@ -1,4 +1,8 @@
 import { origins, send } from "./routing.mjs";
+import { resolveQuestions } from "./questions.mjs";
+import { duration } from "./experience.mjs";
+let features = [],
+  currentProfile = null;
 const el = (id) => document.getElementById(id);
 const show = (s) => (el("status").textContent = s);
 let url, connection, tabKey;
@@ -8,6 +12,9 @@ const selected = () => {
   return id;
 };
 async function selectProfile() {
+  currentProfile = null;
+  el("duration").textContent = "";
+  el("question").value = "";
   el("answer").value = "";
   el("feedback").textContent = "";
   const id = el("profile").value;
@@ -15,13 +22,21 @@ async function selectProfile() {
   el("experience").value = "";
   if (id) await chrome.storage.session.set({ [tabKey]: id });
   if (id) {
+    if (features.includes("profile")) {
+      const data = await post("profile", { profile_id: id });
+      if (el("profile").value !== id) return;
+      currentProfile = data;
+      el("duration").textContent =
+        "Total experience · " + duration(data.experience);
+    }
     const k = "experience:" + id;
     const cache = await chrome.storage.local.get(k);
     if (el("profile").value === id) el("experience").value = cache[k] || "";
   }
 }
-el("profile").onchange = selectProfile;
+el("profile").onchange = () => selectProfile().catch((e) => show(e.message));
 async function populate({ profiles, default_profile_id, capabilities = [] }) {
+  features = capabilities;
   el("tools").hidden = !["check", "answers", "issues"].every((k) =>
     capabilities.includes(k),
   );
@@ -73,10 +88,34 @@ bind("ask", async () => {
   const profile_id = selected(),
     question = el("question").value.trim();
   el("answer").value = "";
-  const result = await post("questions/answer", { profile_id, question });
+  const lines = question
+    .split(/\n/)
+    .map((q) => q.trim())
+    .filter(Boolean);
+  if (!lines.length || lines.length > 30)
+    throw Error("Enter 1 to 30 questions, one per line.");
+  if (features.includes("profile") && !currentProfile)
+    throw Error("Wait for the selected profile to load.");
+  const askBackend = async (questions) => {
+    if (features.includes("batch"))
+      return post("questions/answer", { profile_id, questions });
+    if (questions.length > 1)
+      throw Error("This service only supports one question.");
+    return {
+      answers: [
+        await post("questions/answer", { profile_id, question: questions[0] }),
+      ],
+    };
+  };
+  const results = currentProfile
+    ? await resolveQuestions(lines, currentProfile, askBackend)
+    : (await askBackend(lines)).answers.map(
+        (r) => r.answer ?? "No saved answer. Review manually.",
+      );
   if (profile_id === selected() && question === el("question").value.trim())
-    el("answer").value =
-      result.answer ?? "No saved answer. Please answer manually.";
+    el("answer").value = results
+      .map((v, i) => (lines.length > 1 ? i + 1 + ". " + v : v))
+      .join("\n");
 });
 bind("check", async () => {
   const profile_id = selected();
