@@ -10,7 +10,7 @@ async function selectProfile() {
   const id = el("profile").value;
   el("out").value = "";
   el("experience").value = "";
-  await chrome.storage.session.set({ [tabKey]: id });
+  if (id) await chrome.storage.session.set({ [tabKey]: id });
   if (id) {
     const k = "experience:" + id;
     const cache = await chrome.storage.local.get(k);
@@ -18,14 +18,26 @@ async function selectProfile() {
   }
 }
 el("profile").onchange = selectProfile;
-async function populate({ profiles }) {
+async function populate({ profiles, default_profile_id }) {
   const menu = el("profile");
   menu.replaceChildren(new Option("Choose profile", ""));
   for (const p of profiles)
     menu.add(new Option(p.label + " · " + p.name, p.id));
-  menu.value = (await chrome.storage.session.get(tabKey))[tabKey] || "";
+  const previous = (await chrome.storage.session.get(tabKey))[tabKey];
+  // Never silently substitute another identity when a tab loses access.
+  menu.value = profiles.some((p) => p.id === previous)
+    ? previous
+    : previous
+      ? ""
+      : default_profile_id || "";
   await selectProfile();
-  show(profiles.length ? "Connected" : "No active profiles assigned");
+  show(
+    !profiles.length
+      ? "No active profiles assigned"
+      : previous && !menu.value
+        ? "Profile unavailable. Choose another profile."
+        : "Connected",
+  );
 }
 async function post(action, body = {}, config = connection) {
   if (!config?.token) throw Error("Connect first");
