@@ -31,7 +31,7 @@
 <h2>Bidbot</h2>
 <details id="settings">
   <summary>Connection</summary>
-  <input id="server" placeholder="Dashboard URL" /><input
+  <input id="server" placeholder="Backend or dashboard URL" /><input
     id="token"
     type="password"
     placeholder="Extension key"
@@ -39,6 +39,24 @@
 </details>
 <select id="profile" style="width: 100%; padding: 8px"></select>
 <p id="status"></p>
+<details id="tools" hidden>
+  <summary>Application tools</summary>
+  <button id="check">Check this posting</button>
+  <textarea id="question" placeholder="Application question"></textarea>
+  <button id="ask">Look up profile answer</button>
+  <textarea
+    id="answer"
+    readonly
+    placeholder="Review the answer before using it"
+  ></textarea>
+  <select id="issue">
+    <option value="JOB_PAGE_ERROR">Job page issue</option>
+    <option value="RESUME_ERROR">Resume issue</option>
+    <option value="APPLICATION_ERROR">Application issue</option>
+  </select>
+  <button id="report">Report selected issue</button>
+  <p id="feedback" role="status"></p>
+</details>
 <input id="jobKey" placeholder="Shared employer job key (optional)" /><input
   id="platform"
   placeholder="Platform"

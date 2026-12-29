@@ -7,6 +7,8 @@ const selected = () => {
   return id;
 };
 async function selectProfile() {
+  el("answer").value = "";
+  el("feedback").textContent = "";
   const id = el("profile").value;
   el("out").value = "";
   el("experience").value = "";
@@ -18,7 +20,10 @@ async function selectProfile() {
   }
 }
 el("profile").onchange = selectProfile;
-async function populate({ profiles, default_profile_id }) {
+async function populate({ profiles, default_profile_id, capabilities = [] }) {
+  el("tools").hidden = !["check", "answers", "issues"].every((k) =>
+    capabilities.includes(k),
+  );
   const menu = el("profile");
   menu.replaceChildren(new Option("Choose profile", ""));
   for (const p of profiles)
@@ -57,6 +62,34 @@ async function post(action, body = {}, config = connection) {
 function bind(id, fn) {
   el(id).onclick = () => fn().catch((e) => show(e.message));
 }
+el("question").oninput = () => {
+  el("answer").value = "";
+};
+bind("ask", async () => {
+  const profile_id = selected(),
+    question = el("question").value.trim();
+  el("answer").value = "";
+  const result = await post("questions/answer", { profile_id, question });
+  if (profile_id === selected() && question === el("question").value.trim())
+    el("answer").value =
+      result.answer ?? "No saved answer. Please answer manually.";
+});
+bind("check", async () => {
+  const profile_id = selected();
+  const result = await post("applications/check", {
+    profile_id,
+    url,
+    job_key: el("jobKey").value.trim(),
+  });
+  if (profile_id === selected())
+    el("feedback").textContent = result.exists
+      ? "Application status · " + result.status
+      : "No matching application.";
+});
+bind("report", async () => {
+  await post("logs", { code: el("issue").value });
+  el("feedback").textContent = "Issue reported.";
+});
 bind("pair", async () => {
   const endpoint = new URL(el("server").value);
   if (endpoint.protocol !== "https:" && endpoint.hostname !== "localhost")
