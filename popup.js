@@ -1,3 +1,4 @@
+import { origins, send } from "./routing.mjs";
 const el = (id) => document.getElementById(id);
 const show = (s) => (el("status").textContent = s);
 let url, connection, tabKey;
@@ -46,7 +47,7 @@ async function populate({ profiles, default_profile_id, capabilities = [] }) {
 }
 async function post(action, body = {}, config = connection) {
   if (!config?.token) throw Error("Connect first");
-  const res = await fetch(config.server + "/api/" + action, {
+  const options = {
     method: "POST",
     redirect: "error",
     headers: {
@@ -54,7 +55,10 @@ async function post(action, body = {}, config = connection) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
-  });
+  };
+  const res = config.balanced
+    ? await send(action, options)
+    : await fetch(config.server + "/api/" + action, options);
   const result = await res.json();
   if (!res.ok) throw Error(result.error);
   return result;
@@ -91,13 +95,22 @@ bind("report", async () => {
   el("feedback").textContent = "Issue reported.";
 });
 bind("pair", async () => {
-  const endpoint = new URL(el("server").value);
+  const balanced = el("balance").checked;
+  const endpoint = new URL(balanced ? origins[0] : el("server").value);
   if (endpoint.protocol !== "https:" && endpoint.hostname !== "localhost")
     throw Error("Use HTTPS");
   const server = endpoint.origin;
-  if (!(await chrome.permissions.request({ origins: [server + "/*"] })))
+  if (
+    !(await chrome.permissions.request({
+      origins: (balanced ? origins : [server]).map((o) => o + "/*"),
+    }))
+  )
     throw Error("Permission required");
-  const config = { server, token: el("token").value.trim() };
+  const config = {
+    server,
+    balanced,
+    token: el("token").value.trim() || (balanced ? connection?.token : ""),
+  };
   const result = await post("ping", {}, config);
   if (
     connection?.token !== config.token ||
@@ -162,17 +175,22 @@ bind("log", async () => {
       : "Application recorded",
   );
 });
+el("balance").onchange = () => {
+  el("server").disabled = el("balance").checked;
+};
 async function init() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   tabKey = "tab:" + tab.id;
   connection = (await chrome.storage.local.get("connection")).connection;
   el("settings").open = !connection;
   if (connection) {
-    el("server").value = connection.server;
+    el("balance").checked = !!connection.balanced;
+    el("server").value = connection.balanced ? "" : connection.server;
     post("ping")
       .then(populate)
       .catch((e) => show(e.message));
   }
+  el("balance").onchange();
   const page = new URL(tab.url);
   if (page.protocol !== "https:") return;
   for (const name of [...page.searchParams.keys()])

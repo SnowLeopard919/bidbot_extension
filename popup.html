@@ -31,6 +31,14 @@
 <h2>Bidbot</h2>
 <details id="settings">
   <summary>Connection</summary>
+  <label
+    ><input type="checkbox" id="balance" style="width: auto; display: inline" />
+    Balance across Cloudflare, Railway and Vercel</label
+  >
+  <p>
+    Balanced mode shares your extension key with these three Bidbot services.
+    Leave the key blank to reuse the paired key in this mode.
+  </p>
   <input id="server" placeholder="Backend or dashboard URL" /><input
     id="token"
     type="password"
@@ -75,4 +83,4 @@
 ><textarea id="out" placeholder="Review and edit resume"></textarea
 ><button id="download">Save resume .txt</button
 ><button id="log">I applied — log application</button>
-<script src="popup.js"></script>
+<script type="module" src="popup.js"></script>
