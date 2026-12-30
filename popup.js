@@ -1,4 +1,5 @@
-import { origins, send } from "./routing.mjs";
+import { request } from "./request.mjs";
+import { origins } from "./routing.mjs";
 import { resolveQuestions } from "./questions.mjs";
 import { duration } from "./experience.mjs";
 let features = [],
@@ -60,23 +61,22 @@ async function populate({ profiles, default_profile_id, capabilities = [] }) {
         : "Connected",
   );
 }
-async function post(action, body = {}, config = connection) {
-  if (!config?.token) throw Error("Connect first");
-  const options = {
-    method: "POST",
-    redirect: "error",
-    headers: {
-      Authorization: "Bearer " + config.token,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  };
-  const res = config.balanced
-    ? await send(action, options)
-    : await fetch(config.server + "/api/" + action, options);
-  const result = await res.json();
-  if (!res.ok) throw Error(result.error);
-  return result;
+function post(action, body = {}, config = connection) {
+  return request(action, body, config);
+}
+async function handoff(chat, body) {
+  const key = "draft:" + crypto.randomUUID();
+  await chrome.storage.session.set({
+    [key]: { chat, body, connection, created: Date.now() },
+  });
+  try {
+    await chrome.tabs.create({
+      url: chrome.runtime.getURL("chat.html") + "#" + key,
+    });
+  } catch (err) {
+    await chrome.storage.session.remove(key);
+    throw err;
+  }
 }
 function bind(id, fn) {
   el(id).onclick = () => fn().catch((e) => show(e.message));
@@ -97,13 +97,20 @@ bind("ask", async () => {
   if (features.includes("profile") && !currentProfile)
     throw Error("Wait for the selected profile to load.");
   const askBackend = async (questions) => {
-    if (features.includes("batch"))
-      return post("questions/answer", {
+    if (features.includes("batch")) {
+      const result = await post("questions/answer", {
         profile_id,
         questions,
         description: el("description").value,
         experience: el("experience").value,
       });
+      if (result.chat && profile_id === selected()) {
+        await handoff(result.chat, null);
+        for (const row of result.answers)
+          if (row.answer === null) row.answer = "Review in the chat tab";
+      }
+      return result;
+    }
     if (questions.length > 1)
       throw Error("This service only supports one question.");
     return {
@@ -177,7 +184,7 @@ bind("generate", async () => {
   const experience = el("experience").value;
   const profile_id = selected();
   await chrome.storage.local.set({ ["experience:" + profile_id]: experience });
-  const { resume, saved, ai_status } = await post("resume", {
+  const body = {
     url,
     company: el("company").value,
     platform: el("platform").value,
@@ -186,8 +193,10 @@ bind("generate", async () => {
     role: el("role").value,
     description: el("description").value,
     experience,
-  });
+  };
+  const { resume, saved, ai_status, chat } = await post("resume", body);
   if (selected() === profile_id) {
+    if (chat) return handoff(chat, body);
     el("out").value = resume;
     show(
       (ai_status === "unavailable"

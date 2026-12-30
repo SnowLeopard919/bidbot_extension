@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Bidbot · Subscription</title>
+    <style>
+      body {
+        background: #f5f7fc;
+        color: #192843;
+        font: 15px/1.55 system-ui;
+        margin: 0;
+      }
+      main {
+        max-width: 780px;
+        margin: 4vh auto;
+        background: white;
+        padding: clamp(16px, 4vw, 38px);
+        border: 1px solid #dde4f1;
+        border-radius: 18px;
+      }
+      small {
+        font-weight: 700;
+        color: #455ff3;
+      }
+      h1 {
+        margin: 8px 0;
+      }
+      p {
+        color: #53627e;
+      }
+      textarea {
+        font: 14px/1.5 system-ui;
+        resize: vertical;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 14px;
+        border: 1px solid #ccd5eb;
+        border-radius: 10px;
+        margin: 6px 0 12px;
+      }
+      button,
+      a {
+        display: inline-block;
+        border: 0;
+        background: #455ff3;
+        color: white;
+        border-radius: 8px;
+        padding: 10px 15px;
+        text-decoration: none;
+        font: 600 14px system-ui;
+        cursor: pointer;
+        margin: 0 5px 6px 0;
+      }
+      a,
+      #download {
+        color: #334dd5;
+        background: #edf1ff;
+      }
+      label {
+        display: block;
+        font-weight: 650;
+        margin-top: 20px;
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <small>BIDBOT · SUBSCRIPTION</small>
+      <h1 id="title">Chat draft</h1>
+      <p id="info">
+        Review the prompt for personal information. Copy it into your signed-in
+        chat and choose your model there. Paste the reply below.
+      </p>
+      <div id="editor" hidden>
+        <label for="prompt">1. Review prompt</label
+        ><textarea rows="10" id="prompt"></textarea>
+        <button id="copy">Copy prompt</button
+        ><a target="_blank" rel="noopener noreferrer" id="chat">Open chat</a>
+        <label for="result">2. Review the reply</label
+        ><textarea
+          rows="10"
+          id="result"
+          placeholder="Paste the reply here"
+        ></textarea>
+        <button id="save" hidden>Save résumé to Bidbot</button
+        ><button id="download">Download text</button
+        ><button id="copyReply">Copy reply</button>
+      </div>
+      <p id="status" role="status"></p>
+    </main>
+    <script type="module" src="chat.js"></script>
+  </body>
+</html>
