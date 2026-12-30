@@ -5,7 +5,9 @@ import {
   workerData,
 } from "node:worker_threads";
 import { readFileSync } from "node:fs";
-import { execute } from "./cli-host.mjs";
+import { join } from "node:path";
+import { spawn } from "node:child_process";
+import { locate, execute } from "./cli-host.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 function work(job) {
@@ -41,7 +43,7 @@ async function main() {
         authorization: "Bearer " + secret,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ clients, ...extra }),
+      body: JSON.stringify({ localLogin: true, clients, ...extra }),
       signal: AbortSignal.timeout(12000),
     });
     if (res.status === 401) {
@@ -49,7 +51,25 @@ async function main() {
       throw Error("Disconnected or paused. Check Users.");
     }
     if (!res.ok) throw Error("Runner request failed");
-    return res.json();
+    const result = await res.json();
+    if (["openai", "claude"].includes(result.login)) {
+      const codex = result.login === "openai";
+      const exe = locate(codex ? "codex" : "claude");
+      if (exe) {
+        const terminal = join(process.env.SystemRoot,"System32","WindowsPowerShell","v1.0","powershell.exe");
+        const loginArgs = codex ? "'login','--device-auth'" : "'auth','login'";
+        const child = spawn(terminal,["-NoProfile","-NonInteractive","-Command",
+          "Start-Process -FilePath $env:BIDBOT_LOGIN_EXE -ArgumentList " + loginArgs + " -WindowStyle Normal -Wait"
+        ],{env:{...process.env,BIDBOT_LOGIN_EXE:exe},stdio:"ignore",windowsHide:true});
+        child.on("error", () =>
+          console.error("Unable to open provider sign-in."),
+        );
+        child.on("exit", () => {
+          next = 0;
+        });
+      } else console.error("Install the selected provider CLI on this laptop.");
+    }
+    return result;
   }
   console.log("Bidbot runner · " + origin.origin);
   while (!stopped) {

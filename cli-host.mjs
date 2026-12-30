@@ -135,9 +135,11 @@ export function execute(job, run = spawnSync, find = locate) {
     rmSync(cwd, { recursive: true, force: true });
   }
 }
-function locate(name) {
+export function locate(name) {
   const dirs = [
     join(homedir(), ".local", "bin"),
+    join(homedir(),"AppData","Local","Microsoft","WinGet","Packages","Anthropic.ClaudeCode_Microsoft.Winget.Source_8wekyb3d8bbwe"),
+    join(homedir(), "AppData", "Local", "Microsoft", "WinGet", "Links"),
     join(homedir(), "AppData", "Local", "Programs", "OpenAI", "Codex", "bin"),
     ...(process.env.PATH || "").split(";"),
   ];
