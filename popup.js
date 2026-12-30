@@ -1,3 +1,4 @@
+import { runCli, applyAnswers } from "./cli.mjs";
 import { request } from "./request.mjs";
 import { origins } from "./routing.mjs";
 import { resolveQuestions } from "./questions.mjs";
@@ -81,6 +82,29 @@ async function handoff(chat, body) {
 function bind(id, fn) {
   el(id).onclick = () => fn().catch((e) => show(e.message));
 }
+el("extensionId").textContent = chrome.runtime.id;
+bind("checkCLI", async () => {
+  el("cliStatus").textContent = "Checking…";
+  const checks = await Promise.all(
+    ["openai", "claude"].map(async (provider) => {
+      try {
+        return await runCli({ provider, task: "status" });
+      } catch (e) {
+        return e.message;
+      }
+    }),
+  );
+  el("cliStatus").textContent =
+    "Codex · " + checks[0] + " / Claude Code · " + checks[1];
+});
+async function draft(chat) {
+  show("Running local CLI… Keep this popup open.");
+  try {
+    return await runCli(chat);
+  } finally {
+    show("Review the draft before submitting.");
+  }
+}
 el("question").oninput = () => {
   el("answer").value = "";
 };
@@ -105,9 +129,13 @@ bind("ask", async () => {
         experience: el("experience").value,
       });
       if (result.chat && profile_id === selected()) {
-        await handoff(result.chat, null);
-        for (const row of result.answers)
-          if (row.answer === null) row.answer = "Review in the chat tab";
+        if (result.chat.cli)
+          applyAnswers(result.answers, await draft(result.chat));
+        else {
+          await handoff(result.chat, null);
+          for (const row of result.answers)
+            if (row.answer === null) row.answer = "Review in the chat tab";
+        }
       }
       return result;
     }
@@ -194,14 +222,25 @@ bind("generate", async () => {
     description: el("description").value,
     experience,
   };
-  const { resume, saved, ai_status, chat } = await post("resume", body);
+  body.cli_version = 1;
+  let { resume, saved, ai_status, chat } = await post("resume", body);
+  if (chat?.cli && profile_id === selected()) {
+    const text = await draft(chat);
+    if (profile_id !== selected()) return;
+    el("out").value = text;
+    ({ resume, saved, ai_status } = await post("resume", {
+      ...body,
+      manual_resume: text,
+    }));
+    chat = null;
+  }
   if (selected() === profile_id) {
     if (chat) return handoff(chat, body);
     el("out").value = resume;
     show(
       (ai_status === "unavailable"
         ? "AI unavailable. Standard résumé used. "
-        : ai_status === "generated"
+        : ai_status === "generated" || ai_status === "cli"
           ? "AI draft. Review before use. "
           : "") +
         (saved
