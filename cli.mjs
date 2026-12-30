@@ -1,19 +1,3 @@
-export async function runCli({ provider, model, task, prompt }) {
-  let result;
-  try {
-    result = await chrome.runtime.sendNativeMessage("com.bidbot.cli", {
-      provider,
-      model,
-      task,
-      prompt,
-    });
-  } catch {
-    throw Error("CLI bridge unavailable. See Connection → Local CLI setup.");
-  }
-  if (result?.error) throw Error(result.error);
-  if (!result?.text) throw Error("Empty CLI result.");
-  return result.text;
-}
 export function applyAnswers(rows, text) {
   const pending = rows.filter((row) => row.answer === null);
   let answers;

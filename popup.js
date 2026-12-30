@@ -1,4 +1,4 @@
-import { runCli, applyAnswers } from "./cli.mjs";
+import { applyAnswers } from "./cli.mjs";
 import { request } from "./request.mjs";
 import { origins } from "./routing.mjs";
 import { resolveQuestions } from "./questions.mjs";
@@ -82,28 +82,20 @@ async function handoff(chat, body) {
 function bind(id, fn) {
   el(id).onclick = () => fn().catch((e) => show(e.message));
 }
-el("extensionId").textContent = chrome.runtime.id;
-bind("checkCLI", async () => {
-  el("cliStatus").textContent = "Checking…";
-  const checks = await Promise.all(
-    ["openai", "claude"].map(async (provider) => {
-      try {
-        return await runCli({ provider, task: "status" });
-      } catch (e) {
-        return e.message;
-      }
-    }),
-  );
-  el("cliStatus").textContent =
-    "Codex · " + checks[0] + " / Claude Code · " + checks[1];
-});
-async function draft(chat) {
-  show("Running local CLI… Keep this popup open.");
-  try {
-    return await runCli(chat);
-  } finally {
-    show("Review the draft before submitting.");
+async function draft(chat, profile_id) {
+  if (!chat.id) throw Error("Update the backend for shared CLI mode.");
+  show("Your runner is generating a draft… Keep this popup open.");
+  const until = Date.now() + 180000;
+  while (Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, 2200));
+    if (profile_id !== selected()) throw Error("Profile changed.");
+    const result = await post("cli-result", { profile_id, job_id: chat.id });
+    if (result.text) {
+      show("Review the draft before submitting.");
+      return result.text;
+    }
   }
+  throw Error("Runner timeout. Check Users → Manage CLI.");
 }
 el("question").oninput = () => {
   el("answer").value = "";
@@ -125,12 +117,13 @@ bind("ask", async () => {
       const result = await post("questions/answer", {
         profile_id,
         questions,
+        cli_version: 2,
         description: el("description").value,
         experience: el("experience").value,
       });
       if (result.chat && profile_id === selected()) {
         if (result.chat.cli)
-          applyAnswers(result.answers, await draft(result.chat));
+          applyAnswers(result.answers, await draft(result.chat, profile_id));
         else {
           await handoff(result.chat, null);
           for (const row of result.answers)
@@ -222,10 +215,10 @@ bind("generate", async () => {
     description: el("description").value,
     experience,
   };
-  body.cli_version = 1;
+  body.cli_version = 2;
   let { resume, saved, ai_status, chat } = await post("resume", body);
   if (chat?.cli && profile_id === selected()) {
-    const text = await draft(chat);
+    const text = await draft(chat, profile_id);
     if (profile_id !== selected()) return;
     el("out").value = text;
     ({ resume, saved, ai_status } = await post("resume", {

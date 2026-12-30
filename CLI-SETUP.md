@@ -1,13 +1,11 @@
-# Bidbot CLI mode for Windows and Chrome
+# One CLI runner per Bidbot user
 
-1. Install Node.js 22 or newer and the native executable for Codex or Claude Code. On the development PC the installer also detects the dashboard's local Node.js 22.24.0 installation.
-2. Sign in with your own account using `codex login` or `claude auth login`. API-key-only logins are rejected.
-3. Extract the extension to a permanent folder. In chrome://extensions enable Developer mode and load that folder using Load unpacked. If updating in place, reload and approve the native messaging permission.
-4. Open Bidbot → Connection → Local CLI setup. Copy the 32-letter ID. In PowerShell in the extracted folder run `.\install-cli.ps1` and paste that ID when prompted. The installer registers com.bidbot.cli for this Windows user and that Chrome ID only. It copies the host to %LOCALAPPDATA%\BidbotCLI. Repeat after moving the unpacked extension or updating the host.
-5. Click Check CLI sign-in. The selected client must be signed in. The other client can be absent.
-6. In the dashboard open AI settings → CLI · Local subscription. Choose a client and model, enter the résumé prompt and enable the desired tasks. Save settings. This selection applies to the whole workspace.
-7. Keep the popup open during generation. Check the draft before using it.
+Install the Chrome extension 2.0 on each browser and pair the extensions to the correct user as usual. No CLI installation or login is needed on extension PCs.
 
-Each generation uses the signed-in user's CLI allowance and may count toward extra usage according to the account's billing settings. The extension receives the prompt and application data, passes them to the local executable through stdin and saves the resulting résumé through the existing backend. No login tokens are sent to Bidbot. If the CLI is unavailable there is no automatic API fallback. The dashboard provider usage table tracks API calls only.
+On one Windows PC for each user, extract bidbot-runner-2.0.zip into a private folder. Install Node.js 22 or newer and the native Codex or Claude Code executable. Sign in once with codex login or claude auth login on that PC. Use a separate Windows account and CLI account per user.
 
-To revoke the bridge, remove the com.bidbot.cli registration under HKCU\Software\Google\Chrome\NativeMessagingHosts and the %LOCALAPPDATA%\BidbotCLI folder.
+In the dashboard, select Users → Manage CLI → Pair runner. Download the private pairing file once. Place bidbot-runner.json beside runner.mjs. Never share it or put it in the extension folder. Start Start-runner.cmd and keep it running. Refresh status under Manage CLI to check the available clients. If you lose the file, disconnect and pair again. Disconnect cancels pending jobs and revokes the pairing key.
+
+Select CLI mode in AI settings, choose the provider and enable the tasks you want. The provider selection is shared across the workspace. Each user's extensions use their own runner and retain their assigned profile restrictions. No automatic API fallback. Keep the popup open during generation. Review drafts before use.
+
+The runner polls the dashboard over HTTPS, runs up to three CLI jobs concurrently and sends back the text result. The extension retrieves its result and saves résumé JSON using the existing API. Jobs expire after three minutes. Expired records are purged on subsequent authenticated runner polls.

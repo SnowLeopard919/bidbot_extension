@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Bidbot Assistant",
-  "version": "1.9.0",
-  "permissions": ["activeTab", "storage", "scripting", "nativeMessaging"],
+  "version": "2.0.0",
+  "permissions": ["activeTab", "storage", "scripting"],
   "optional_host_permissions": ["https://*/*", "http://localhost/*"],
   "action": { "default_popup": "popup.html" }
 }
