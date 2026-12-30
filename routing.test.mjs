@@ -29,6 +29,9 @@ test("failover without replaying writes or retrying rejected keys", async (t) =>
   calls = 0;
   await assert.rejects(send("bid", {}, weights), /unknown/);
   assert.equal(calls, 1);
+  calls = 0;
+  await assert.rejects(send("questions/answer", {}, weights), /unknown/);
+  assert.equal(calls, 1);
   t.mock.restoreAll();
   calls = 0;
   t.mock.method(globalThis, "fetch", async () => {

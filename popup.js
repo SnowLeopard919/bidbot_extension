@@ -98,7 +98,12 @@ bind("ask", async () => {
     throw Error("Wait for the selected profile to load.");
   const askBackend = async (questions) => {
     if (features.includes("batch"))
-      return post("questions/answer", { profile_id, questions });
+      return post("questions/answer", {
+        profile_id,
+        questions,
+        description: el("description").value,
+        experience: el("experience").value,
+      });
     if (questions.length > 1)
       throw Error("This service only supports one question.");
     return {
@@ -172,7 +177,7 @@ bind("generate", async () => {
   const experience = el("experience").value;
   const profile_id = selected();
   await chrome.storage.local.set({ ["experience:" + profile_id]: experience });
-  const { resume, saved } = await post("resume", {
+  const { resume, saved, ai_status } = await post("resume", {
     url,
     company: el("company").value,
     platform: el("platform").value,
@@ -185,7 +190,14 @@ bind("generate", async () => {
   if (selected() === profile_id) {
     el("out").value = resume;
     show(
-      saved ? "JSON saved privately. Edits below stay local." : "Preview only",
+      (ai_status === "unavailable"
+        ? "AI unavailable. Standard résumé used. "
+        : ai_status === "generated"
+          ? "AI draft. Review before use. "
+          : "") +
+        (saved
+          ? "JSON saved privately. Edits below stay local."
+          : "Preview only"),
     );
   }
 });

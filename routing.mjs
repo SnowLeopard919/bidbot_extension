@@ -7,7 +7,7 @@ const reads = new Set([
   "profile",
   "ping",
   "applications/check",
-  "questions/answer",
+  // AI requests can incur charges. Never replay them on another backend.
 ]);
 export function order(weights, random = Math.random) {
   const pool = origins.filter(
